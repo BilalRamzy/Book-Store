@@ -1,0 +1,464 @@
+==> index.php <==
+<?php $base = ''; ?>
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Bookstore</title>
+  <link rel="stylesheet" href="index.css">
+</head>
+<body>
+  <?php include 'includes/navbar.php'; ?>
+
+  <h1>Welcome to our Bookstore</h1>
+  <p id="today"></p>
+  <link rel="stylesheet" href="<?= $base ?>includes/navbar.css">
+  <script src="index.js"></script>
+
+</body>
+</html>
+
+==> index.css <==
+
+==> index.js <==
+document.getElementById("today").textContent =
+  new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+==> add_review/add_review.php <==
+<?php
+$base = '../';
+include '../includes/db.php';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $name    = trim($_POST['reader_name']);
+    $book    = $_POST['book_title'];
+    $rating  = (int) $_POST['rating'];
+    $comment = trim($_POST['comment']);
+
+    $stmt = $conn->prepare(
+        "INSERT INTO reviews (reader_name, book_title, rating, comment) VALUES (?, ?, ?, ?)"
+    );
+    $stmt->bind_param("ssis", $name, $book, $rating, $comment);
+    $stmt->execute();
+
+    header("Location: add_review.php?saved=1");
+    exit;
+}
+
+$books   = $conn->query("SELECT title FROM books ORDER BY title");
+$reviews = $conn->query("SELECT * FROM reviews ORDER BY created_at DESC LIMIT 10");
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Add Review</title>
+  <link rel="stylesheet" href="<?= $base ?>includes/navbar.css">
+  <link rel="stylesheet" href="add_review.css">
+</head>
+<body>
+  <?php include '../includes/navbar.php'; ?>
+
+  <div class="page">
+    <h1>Write a Review</h1>
+
+    <?php if (isset($_GET['saved'])): ?>
+      <p class="success">Thank you! Your review was saved.</p>
+    <?php endif; ?>
+
+    <form id="reviewForm" method="post">
+      <input type="text" name="reader_name" id="reader_name" placeholder="Your name">
+
+      <select name="book_title" id="book_title">
+        <?php while ($b = $books->fetch_assoc()): ?>
+          <option><?= htmlspecialchars($b['title']) ?></option>
+        <?php endwhile; ?>
+      </select>
+
+      <select name="rating" id="rating">
+        <option value="5">5 - Excellent</option>
+        <option value="4">4 - Good</option>
+        <option value="3">3 - Okay</option>
+        <option value="2">2 - Poor</option>
+        <option value="1">1 - Bad</option>
+      </select>
+
+      <textarea name="comment" id="comment" placeholder="Your comment" rows="4"></textarea>
+      <p id="error" class="error"></p>
+      <button type="submit">Submit</button>
+    </form>
+
+    <h2>Latest Reviews</h2>
+    <?php while ($r = $reviews->fetch_assoc()): ?>
+      <div class="review">
+        <strong><?= htmlspecialchars($r['reader_name']) ?></strong>
+        on <em><?= htmlspecialchars($r['book_title']) ?></em>
+        (<?= $r['rating'] ?>/5)
+        <p><?= htmlspecialchars($r['comment']) ?></p>
+      </div>
+    <?php endwhile; ?>
+  </div>
+
+  <script src="add_review.js"></script>
+</body>
+</html>
+==> books/books.php <==
+<?php
+$base = '../';
+include '../includes/db.php';
+$result = $conn->query("SELECT * FROM books ORDER BY title");
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Books</title>
+  <link rel="stylesheet" href="<?= $base ?>includes/navbar.css">
+  <link rel="stylesheet" href="books.css">
+</head>
+<body>
+  <?php include '../includes/navbar.php'; ?>
+
+  <div class="page">
+    <h1>Our Books</h1>
+    <input type="text" id="search" placeholder="Search by title or author...">
+
+    <table id="booksTable">
+      <thead>
+        <tr>
+          <th>Cover</th><th>Title</th><th>Author</th>
+          <th>Category</th><th>Year</th><th>Price</th>
+        </tr>
+      </thead>
+      <tbody>
+        <?php while ($row = $result->fetch_assoc()): ?>
+        <tr>
+          <td><img src="../images/<?= htmlspecialchars($row['cover']) ?>" alt="cover" width="50"></td>
+          <td><?= htmlspecialchars($row['title']) ?></td>
+          <td><?= htmlspecialchars($row['author']) ?></td>
+          <td><?= htmlspecialchars($row['category']) ?></td>
+          <td><?= $row['year'] ?></td>
+          <td><?= $row['price'] ?> EGP</td>
+        </tr>
+        <?php endwhile; ?>
+      </tbody>
+    </table>
+  </div>
+
+  <script src="books.js"></script>
+</body>
+</html>
+==> catagories/catagories.php <==
+<?php
+$base = '../';
+include '../includes/db.php';
+
+$result = $conn->query("SELECT * FROM books ORDER BY category, title");
+$groups = [];
+while ($row = $result->fetch_assoc()) {
+    $groups[$row['category']][] = $row;
+}
+
+function slug($text) {
+    return strtolower(str_replace(' ', '-', $text));
+}
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Categories</title>
+  <link rel="stylesheet" href="<?= $base ?>includes/navbar.css">
+  <link rel="stylesheet" href="categories.css">
+</head>
+<body>
+  <?php include '../includes/navbar.php'; ?>
+
+  <div class="page" id="top">
+    <h1>Book Categories</h1>
+
+    <div class="toc">
+      <?php foreach ($groups as $cat => $books): ?>
+        <a href="#<?= slug($cat) ?>"><?= htmlspecialchars($cat) ?></a>
+      <?php endforeach; ?>
+    </div>
+
+    <?php foreach ($groups as $cat => $books): ?>
+      <section class="category" id="<?= slug($cat) ?>">
+        <h2><?= htmlspecialchars($cat) ?></h2>
+        <div class="cards">
+          <?php foreach ($books as $b): ?>
+            <div class="card">
+              <img src="../images/<?= htmlspecialchars($b['cover']) ?>" alt="cover">
+              <h3><?= htmlspecialchars($b['title']) ?></h3>
+              <p><?= htmlspecialchars($b['author']) ?></p>
+            </div>
+          <?php endforeach; ?>
+        </div>
+        <a class="back" href="#top">Back to top ↑</a>
+      </section>
+    <?php endforeach; ?>
+  </div>
+
+  <script src="categories.js"></script>
+</body>
+</html>
+==> gallery/gallery.php <==
+<?php
+$base = '../';
+include '../includes/db.php';
+$result = $conn->query("SELECT title, cover FROM books");
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Gallery</title>
+  <link rel="stylesheet" href="<?= $base ?>includes/navbar.css">
+  <link rel="stylesheet" href="gallery.css">
+</head>
+<body>
+  <?php include '../includes/navbar.php'; ?>
+
+  <div class="page">
+    <h1>Book Covers Gallery</h1>
+    <div class="grid">
+      <?php while ($row = $result->fetch_assoc()): ?>
+        <div class="item">
+          <img src="../images/<?= htmlspecialchars($row['cover']) ?>"
+               alt="<?= htmlspecialchars($row['title']) ?>">
+          <span><?= htmlspecialchars($row['title']) ?></span>
+        </div>
+      <?php endwhile; ?>
+    </div>
+  </div>
+
+  <div id="lightbox" class="lightbox">
+    <img id="lightboxImg" alt="">
+  </div>
+
+  <script src="gallery.js"></script>
+</body>
+</html>
+==> includes/db.php <==
+<?php
+$conn = new mysqli("localhost", "bookuser", "bookpass", "bookstore");
+if ($conn->connect_error) {
+    die("Connection failed: " . $conn->connect_error);
+}
+$conn->set_charset("utf8mb4");
+?>
+
+==> includes/navbar.php <==
+
+==> add_review/add_review.css <==
+body { margin: 0; font-family: Arial, sans-serif; background: #f4f1ea; }
+.page { max-width: 600px; margin: 30px auto; padding: 0 20px; }
+h1, h2 { color: #2c3e50; }
+
+form { display: flex; flex-direction: column; gap: 12px; }
+input, select, textarea {
+  padding: 10px; border: 2px solid #ccc; border-radius: 6px; font-size: 15px;
+  transition: border-color 0.3s, box-shadow 0.3s;
+}
+input:focus, select:focus, textarea:focus { border-color: #e67e22; outline: none; box-shadow: 0 0 6px #e67e2255; }
+
+button {
+  padding: 12px; background: #2c3e50; color: #fff; border: 0; border-radius: 6px;
+  font-size: 16px; cursor: pointer; transition: background 0.3s, transform 0.2s;
+}
+button:hover { background: #e67e22; transform: translateY(-2px); }
+
+.error { color: #c0392b; margin: 0; }
+.shake { animation: shake 0.4s; }
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-8px); }
+  75% { transform: translateX(8px); }
+}
+
+.success { background: #d5f5e3; color: #1e8449; padding: 10px; border-radius: 6px; animation: pop 0.5s ease; }
+@keyframes pop { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+.review { background: #fff; padding: 12px; border-radius: 8px; margin-bottom: 10px; }
+.review p { margin: 6px 0 0; color: #555; }
+==> books/books.css <==
+body { margin: 0; font-family: Arial, sans-serif; background: #f4f1ea; }
+.page { max-width: 900px; margin: 30px auto; padding: 0 20px; }
+h1 { color: #2c3e50; }
+
+#search {
+  width: 100%;
+  padding: 10px;
+  margin-bottom: 15px;
+  border: 2px solid #ccc;
+  border-radius: 6px;
+  transition: border-color 0.3s;
+}
+#search:focus { border-color: #e67e22; outline: none; }
+
+table { width: 100%; border-collapse: collapse; background: #fff; }
+th { background: #2c3e50; color: #fff; padding: 12px; text-align: left; }
+td { padding: 10px; border-bottom: 1px solid #ddd; }
+tbody tr { transition: background 0.3s, transform 0.2s; }
+tbody tr:hover { background: #fdebd0; transform: scale(1.01); }
+==> catagories/catagories.css <==
+body { margin: 0; font-family: Arial, sans-serif; background: #f4f1ea; scroll-behavior: smooth; }
+.page { max-width: 900px; margin: 30px auto; padding: 0 20px; }
+h1, h2 { color: #2c3e50; }
+
+.toc { display: flex; gap: 10px; margin-bottom: 30px; }
+.toc a {
+  padding: 8px 16px;
+  background: #2c3e50;
+  color: #fff;
+  border-radius: 20px;
+  text-decoration: none;
+  transition: background 0.3s, transform 0.3s;
+}
+.toc a:hover { background: #e67e22; transform: scale(1.08); }
+
+.category { padding: 20px 0; border-top: 2px solid #ddd; }
+.category.active { animation: flash 1.2s ease; }
+@keyframes flash {
+  from { background: #fdebd0; }
+  to   { background: transparent; }
+}
+
+.cards { display: flex; gap: 15px; flex-wrap: wrap; }
+.card {
+  width: 160px;
+  padding: 12px;
+  background: #fff;
+  border-radius: 8px;
+  text-align: center;
+  transition: transform 0.3s, box-shadow 0.3s;
+}
+.card:hover { transform: translateY(-6px); box-shadow: 0 8px 16px rgba(0,0,0,0.15); }
+.card img { width: 100%; height: 150px; object-fit: cover; border-radius: 4px; }
+.card h3 { font-size: 15px; margin: 8px 0 4px; }
+.card p { margin: 0; color: #777; font-size: 13px; }
+.back { color: #e67e22; text-decoration: none; }
+==> gallery/gallery.css <==
+body { margin: 0; font-family: Arial, sans-serif; background: #f4f1ea; }
+.page { max-width: 900px; margin: 30px auto; padding: 0 20px; }
+h1 { color: #2c3e50; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
+.item {
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+  cursor: pointer;
+  animation: fadeUp 0.6s ease both;
+}
+.item img { width: 100%; height: 240px; object-fit: cover; display: block; transition: transform 0.4s; }
+.item:hover img { transform: scale(1.12) rotate(1deg); }
+.item span {
+  position: absolute; bottom: 0; left: 0; right: 0;
+  padding: 8px; color: #fff; background: rgba(0,0,0,0.6);
+  transform: translateY(100%); transition: transform 0.3s;
+}
+.item:hover span { transform: translateY(0); }
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.lightbox {
+  display: none; position: fixed; inset: 0;
+  background: rgba(0,0,0,0.85);
+  justify-content: center; align-items: center;
+}
+.lightbox.open { display: flex; }
+.lightbox img { max-height: 90%; max-width: 90%; border-radius: 8px; }
+==> includes/navbar.css <==
+.navbar ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  background: #2c3e50;
+}
+.navbar li { position: relative; }
+.navbar a {
+  display: block;
+  padding: 14px 20px;
+  color: #fff;
+  text-decoration: none;
+  transition: background 0.3s, transform 0.3s;
+}
+.navbar a:hover {
+  background: #e67e22;
+  transform: translateY(-2px);
+}
+
+.navbar .dropdown-menu {
+  display: none;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  min-width: 160px;
+  flex-direction: column;
+  background: #34495e;
+}
+.navbar .dropdown:hover .dropdown-menu {
+  display: flex;
+  animation: slideDown 0.3s ease;
+}
+
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+==> add_review/add_review.js <==
+const form = document.getElementById("reviewForm");
+const error = document.getElementById("error");
+
+form.addEventListener("submit", function (e) {
+  const name = document.getElementById("reader_name").value.trim();
+  const comment = document.getElementById("comment").value.trim();
+
+  if (name.length < 2 || comment.length < 5) {
+    e.preventDefault();
+    error.textContent = "Please enter your name and a comment (at least 5 characters).";
+    form.classList.remove("shake");
+    void form.offsetWidth;
+    form.classList.add("shake");
+  }
+});
+==> books/books.js <==
+const search = document.getElementById("search");
+const rows = document.querySelectorAll("#booksTable tbody tr");
+
+search.addEventListener("input", function () {
+  const q = search.value.toLowerCase();
+  rows.forEach(function (row) {
+    const matches = row.textContent.toLowerCase().includes(q);
+    row.style.display = matches ? "" : "none";
+  });
+});
+==> catagories/catagories.js <==
+document.querySelectorAll(".toc a").forEach(function (link) {
+  link.addEventListener("click", function () {
+    const target = document.querySelector(link.getAttribute("href"));
+    target.classList.remove("active");
+    void target.offsetWidth;
+    target.classList.add("active");
+  });
+});
+
+==> gallery/gallery.js <==
+const lightbox = document.getElementById("lightbox");
+const lightboxImg = document.getElementById("lightboxImg");
+
+document.querySelectorAll(".item img").forEach(function (img) {
+  img.addEventListener("click", function () {
+    lightboxImg.src = img.src;
+    lightbox.classList.add("open");
+  });
+});
+
+lightbox.addEventListener("click", function () {
+  lightbox.classList.remove("open");
+});
