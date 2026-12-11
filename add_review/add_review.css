@@ -1,0 +1,30 @@
+body { margin: 0; font-family: Arial, sans-serif; background: #f4f1ea; }
+.page { max-width: 600px; margin: 30px auto; padding: 0 20px; }
+h1, h2 { color: #2c3e50; }
+
+form { display: flex; flex-direction: column; gap: 12px; }
+input, select, textarea {
+  padding: 10px; border: 2px solid #ccc; border-radius: 6px; font-size: 15px;
+  transition: border-color 0.3s, box-shadow 0.3s;
+}
+input:focus, select:focus, textarea:focus { border-color: #e67e22; outline: none; box-shadow: 0 0 6px #e67e2255; }
+
+button {
+  padding: 12px; background: #2c3e50; color: #fff; border: 0; border-radius: 6px;
+  font-size: 16px; cursor: pointer; transition: background 0.3s, transform 0.2s;
+}
+button:hover { background: #e67e22; transform: translateY(-2px); }
+
+.error { color: #c0392b; margin: 0; }
+.shake { animation: shake 0.4s; }
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-8px); }
+  75% { transform: translateX(8px); }
+}
+
+.success { background: #d5f5e3; color: #1e8449; padding: 10px; border-radius: 6px; animation: pop 0.5s ease; }
+@keyframes pop { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+.review { background: #fff; padding: 12px; border-radius: 8px; margin-bottom: 10px; }
+.review p { margin: 6px 0 0; color: #555; }
